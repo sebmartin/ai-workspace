@@ -236,8 +236,8 @@ decides whether the user meets it on resume, since the Todos section shows only
 `memory.md` is the cell schema 1 had no file for, and that is why these sections
 became custom headings in the first place. Schema 1 said the README was the
 thread and to read it whole, so a heading was enough to guarantee it got read.
-What passes SKILL.md's definition of memory goes there: what a session needs in
-hand before it starts, such as house rules, who is who, or what a term means
+What passes SKILL.md's definition of memory goes there: background, constraints, people, terms and
+standing instructions a session needs before it starts, such as house rules, who is who, or what a term means
 here. Anything tied to one past task belongs in an artifact or a session log
 instead. Carry
 what goes into memory across verbatim, keep the attribution if the original had
