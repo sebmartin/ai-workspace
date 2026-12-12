@@ -481,7 +481,7 @@ def test_the_skill_describes_the_resume_this_plugin_returns():
 
     for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
         version = json.loads((REPO / manifest).read_text())["version"]
-        assert tuple(int(n) for n in version.split(".")) >= (3, 5, 0), version
+        assert tuple(int(n) for n in version.split(".")) >= (3, 6, 0), version
 
 
 def test_memory_is_the_agents_to_maintain():
