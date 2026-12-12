@@ -289,8 +289,10 @@ def _memory_notice(memory_chars: int) -> str:
     tokens = _two_figures(int(memory_chars / CHARS_PER_TOKEN))
     return (
         f"memory.md is about ~{tokens:,} tokens and loads on every resume. "
-        f"Propose dropping entries that are no longer true, and moving long "
-        f"ones to artifacts, starring those you need to know when to read."
+        f"At your next save, drop entries that no longer pass the test, move "
+        f"entries a session needs only in some situations to starred artifacts, "
+        f"keep what every session needs in memory, and record each change in "
+        f"the session log."
     )
 
 
