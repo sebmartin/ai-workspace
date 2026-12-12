@@ -239,19 +239,17 @@ thread and to read it whole, so a heading was enough to guarantee it got read.
 What passes SKILL.md's definition of memory goes there: background, constraints, people, terms and
 standing instructions a session needs before it starts, such as house rules, who is who, or what a term means
 here. Anything tied to one past task belongs in an artifact or a session log
-instead. Carry
-what goes into memory across verbatim, keep the attribution if the original had
-one, and add one if you know it.
+instead. Where an entry goes into memory, carry it across verbatim.
 
 A choice that was made is a decision even where the prose is still arguing it,
 which is a decision with `proposed` status. Its `summary:` loads on every
 resume, so it needs no memory entry.
 
 You star on your own judgement, without asking. A schema 1 README was loaded
-whole on every resume, like `memory.md`, so migration runs the same path as
-trimming memory: what still needs to be in hand stays in memory, what is too big
-for that becomes a starred artifact, and what needs no trigger becomes a plain
-artifact.
+whole on every resume, like `memory.md`, so migration draws the same line
+memory does, by need: what every session needs stays in memory, what a session
+needs only in some situations becomes an artifact you star with a trigger, and
+what needs no trigger becomes a plain artifact.
 
 An artifact is the floor. Anything that fits no cell goes there verbatim, under
 its own heading, indexed with a description saying what it was, because losing

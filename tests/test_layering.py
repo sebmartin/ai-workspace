@@ -516,6 +516,19 @@ def test_memory_is_the_agents_to_maintain():
         assert gone not in skill, gone
 
 
+def test_memory_housekeeping_stars_on_its_own():
+    server = SERVER.read_text()
+    doc = server.split("def star_artifact(")[1].split("Args:")[0]
+    assert "memory housekeeping" in doc
+    assert "schema 1" in doc
+    assert "trimming memory" not in doc
+
+    migrate = (REPO / "skills" / "threads" / "v2" / "migrate-from-v1.md").read_text()
+    assert "carry it across verbatim" in migrate
+    assert "add one if you know it" not in migrate
+    assert "keep the attribution" not in migrate
+
+
 def test_writes_to_another_thread_go_through_the_thread_writer():
     """The skill sends cross-thread writes to an agent the plugin ships.
 

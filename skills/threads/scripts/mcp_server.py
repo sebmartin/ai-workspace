@@ -554,9 +554,11 @@ def star_artifact(workspace_dir: str, thread_name: str, artifact_id: str,
     trigger load on every resume under Starred artifacts, and its body is still
     read only on demand.
 
-    Starring and unstarring are the user's call: you propose it, typically when
-    trimming memory or at save. The one exception is migrating a schema 1
-    thread, where the migration guide has you star on your own judgement.
+    Starring and unstarring are the user's call: you propose it, at save for
+    instance. There are two exceptions where you star on your own judgement:
+    migrating a schema 1 thread, where the migration guide has you star, and
+    memory housekeeping, when an entry or topic that a session needs only in
+    some situations moves out of `memory.md`.
 
     Starring an artifact that is already starred replaces its trigger.
 
