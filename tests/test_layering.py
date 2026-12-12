@@ -504,6 +504,9 @@ def test_memory_is_the_agents_to_maintain():
         "Say nothing about memory in your reply",
     ):
         assert phrase in skill, phrase
+    saving = skill.split("### Saving")[1]
+    assert "if the thread has one" not in saving
+    assert "creating `memory.md` if the thread has none" in saving
     for gone in (
         "propose an entry",
         "The user approves every one",

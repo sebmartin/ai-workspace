@@ -223,7 +223,7 @@ A save writes the session log and the Status section, because todos, decisions a
 - When an Up next sentence was already there when you resumed and is still not done, suggest making it a todo, and add one only if the user agrees; add it as `next` so it stays visible. Nothing stores past lists; what you saw on resume is the only history.
 - Look at About too, and call `set_about` if it no longer fits the thread, is still the template's placeholder, or runs past 50 words.
 
-- At every save, run the test over the whole of `memory.md`, if the thread has one: "would I add this today?" Apply the adds, rewrites, drops and moves, and record them under `## Memory changes` in the session body, and add `memory` to the keywords. Use this format:
+- At every save, add what this session established that passes the test above, creating `memory.md` if the thread has none, and ask of every entry already there: "would I add this today?" Apply the adds, rewrites, drops and moves, and record them under `## Memory changes` in the session body, and add `memory` to the keywords. Use this format:
 
   ```
   ## Memory changes
