@@ -214,9 +214,10 @@ lists them under `readme_sections_to_place`, and it cannot tell whether you
 placed them, so that list is a checklist for you rather than a failure.
 
 Memory is not a dumping ground. It loads on every resume, so it holds only what
-you need in hand to be useful in this thread. A long section goes to an
-artifact, starred if you need to know when to read it, and moving README
-sections into memory wholesale only moves the bloat.
+you need in hand to be useful in this thread. A section a session needs
+only in some situations goes to an artifact you star with a trigger saying when
+to read it, and moving README sections into memory wholesale only moves the
+bloat.
 
 Place each by two questions. Who is it written for, and does it have to be
 loaded before you can act?
@@ -236,22 +237,20 @@ decides whether the user meets it on resume, since the Todos section shows only
 `memory.md` is the cell schema 1 had no file for, and that is why these sections
 became custom headings in the first place. Schema 1 said the README was the
 thread and to read it whole, so a heading was enough to guarantee it got read.
-What passes SKILL.md's definition of memory goes there: what a session needs in
-hand before it starts, such as house rules, who is who, or what a term means
+What passes SKILL.md's definition of memory goes there: background, constraints, people, terms and
+standing instructions a session needs before it starts, such as house rules, who is who, or what a term means
 here. Anything tied to one past task belongs in an artifact or a session log
-instead. Carry
-what goes into memory across verbatim, keep the attribution if the original had
-one, and add one if you know it.
+instead. Where an entry goes into memory, carry it across verbatim.
 
 A choice that was made is a decision even where the prose is still arguing it,
 which is a decision with `proposed` status. Its `summary:` loads on every
 resume, so it needs no memory entry.
 
 You star on your own judgement, without asking. A schema 1 README was loaded
-whole on every resume, like `memory.md`, so migration runs the same path as
-trimming memory: what still needs to be in hand stays in memory, what is too big
-for that becomes a starred artifact, and what needs no trigger becomes a plain
-artifact.
+whole on every resume, like `memory.md`, so migration draws the same line
+memory does, by need: what every session needs stays in memory, what a session
+needs only in some situations becomes an artifact you star with a trigger, and
+what needs no trigger becomes a plain artifact.
 
 An artifact is the floor. Anything that fits no cell goes there verbatim, under
 its own heading, indexed with a description saying what it was, because losing

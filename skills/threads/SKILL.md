@@ -63,7 +63,7 @@ slot here:
 
 | what it is | where it goes |
 |---|---|
-| what a session needs in hand before it starts | `memory.md` |
+| background, constraints, people, terms and standing instructions a session needs before it starts | `memory.md` |
 | a choice that was made | a decision |
 | something still to do | a todo |
 | something established, produced, or worth keeping | an artifact |
@@ -128,7 +128,7 @@ The payload carries the full text of the newest sessions, then summaries of the 
 
 ### Writing
 
-**Adding to the record is the user's call.** Every decision, artifact and star and every `memory.md` entry is read on every resume from then on, and a started or next todo is shown on every resume (the rest are counted), so add one only when the user asked for it. The ask can be implicit: "write up your research" means write an artifact and index it, without checking first. When nobody asked and you think something belongs on the record, suggest it in your reply and add it once the user agrees.
+**Adding to the record is the user's call.** Every decision, artifact and star is read on every resume from then on, and a started or next todo is shown on every resume (the rest are counted), so add one only when the user asked for it. Two things are not the user's call: `memory.md` is yours to maintain, and so are the artifact and star you create when memory housekeeping moves an entry or topic out of memory (see Memory). The ask can be implicit: "write up your research" means write an artifact and index it, without checking first. When nobody asked and you think something belongs on the record, suggest it in your reply and add it once the user agrees.
 
 **Declaring something settled is the user's call.** Don't call a draft, a decision or a section locked, final or done, and don't ask whether to lock it. Present the work and the reasoning, then wait. A tentative "maybe X" is not a decision.
 
@@ -148,9 +148,11 @@ unless you pass `date`.
 Its line and trigger load on every resume, and its body only on demand. Star an
 artifact that matters too much to be one line among many but is too long to hold
 in memory. Star with `star_artifact`. Every star carries a trigger, one sentence on when
-to read it, because a star without one tells you nothing. Propose stars and unstars, typically when
-trimming memory or at save, and the user decides; the exception is a schema 1
-migration, which follows its own guide. Unstar with `unstar_artifact` when the
+to read it, because a star without one tells you nothing. Propose stars and unstars,
+at save for instance, and the user decides. There are two exceptions where you
+star on your own: a schema 1 migration, which follows its own guide, and
+memory housekeeping, when an entry or a topic moves out of memory (see Memory).
+Unstar with `unstar_artifact` when the
 artifact matters less. Retiring an artifact drops its star.
 
 **A todo's link names the record of this todo.** When the work is tracked in
@@ -200,18 +202,17 @@ The README shows `started` and `next` in full and counts `backlog` and `parked`.
 
 ### Memory
 
-`memory.md` is prose. It holds context a session in this thread needs before it starts and that has no other slot: how the user wants this thread run, what a term means here, who is who. `resume_thread` loads all of it at the top of every resume, so it holds only what you need in hand to be useful in this thread: what you would otherwise get wrong, reason badly about, or have to ask the user again. It replaces the harness's project memory for anything about the thread, so it follows the thread to whichever machine resumes it. Don't write thread context to the harness's memory.
+`memory.md` is prose. It holds what you would want to know before working in this thread: background, constraints, people, terms and standing instructions. It holds no choices: a choice is a decision, and memory may at most name one. `resume_thread` loads all of it at the top of every resume. It replaces the harness's project memory for anything about the thread, so it follows the thread to whichever machine resumes it. Don't write thread context to the harness's memory.
 
-Knowledge itself goes in an artifact. When an entry runs past a few lines, move it to an artifact, and star the artifact if you need to know when to read it. Memory does not hold links to artifacts; that is what a star is for.
+An entry belongs in `memory.md` if the answer to this is yes: "Would this still matter once the sessions that discussed it have dropped out of resume?" Recent context is already carried by the session bodies resume loads. Guidance that would apply in any thread belongs in the user's own instructions, such as their `CLAUDE.md`. Suggest it to them and leave that file to them.
 
-An entry belongs in `memory.md` only if it is both:
+You add, rewrite and drop entries on your own, without asking. No entry is protected, including an entry the user asked for. Removing is safe because memory is a working set, not the record: a dropped entry's text is quoted in the session log before the entry is removed, and the context that produced it is still in `sessions/`. There is no tool; edit the file directly. When something new contradicts or narrows an entry, edit that entry instead of appending below it.
 
-- **Durable**: still true in six months, and useful again whenever the same situation comes up in this thread, beyond the task at hand.
-- **About this thread**: its subject, the people in it, what a term means here, or how the user wants this thread run.
+Entries carry no signature and no date. Age is never a reason to drop an entry. Signatures and dates already there are left alone, and may be dropped when you rewrite the entry for another reason.
 
-Anything tied to the current session or task, such as a particular PR, stays out of `memory.md`. Keep it in mind while you work; if it is part of what happened, the session log records it. Guidance about how you should behave in general, which would apply in any thread, belongs in the user's own instructions, such as their `CLAUDE.md`; suggest it to them and leave that file to them. A choice that was made is a decision.
+When the user asks partway through a session for something to be remembered, write it at once and list it under `## Memory changes` at the next save.
 
-When you learn something of this kind, propose an entry. The user approves every one, so add or change an entry only when they ask you to remember something or agree to one you proposed. There is no tool; edit the file directly. Date and attribute each entry with the user's name, `[Name, 2026-08-13]`. When something new contradicts or narrows an entry, edit that entry instead of appending below it.
+Size prompts the question of moving something out, and need decides it. Consider a move when an entry, or a topic's entries together, run past a few lines, or when resume says memory is large. An entry or topic a session needs only in some situations moves to an artifact that you star, with a trigger saying when to read it. What every session needs stays, even when memory is large. Don't move short situational entries, since a star's line and trigger load on every resume too. An entry that fails the test is dropped, never moved. Memory holds no links to artifacts, since stars do that. Naming a decision is fine.
 
 ### Saving
 
@@ -222,7 +223,20 @@ A save writes the session log and the Status section, because todos, decisions a
 - When an Up next sentence was already there when you resumed and is still not done, suggest making it a todo, and add one only if the user agrees; add it as `next` so it stays visible. Nothing stores past lists; what you saw on resume is the only history.
 - Look at About too, and call `set_about` if it no longer fits the thread, is still the template's placeholder, or runs past 50 words.
 
-It is also the moment to read `memory.md` through, if the thread has one, and propose dropping entries that are no longer true, entries now covered by a decision or an artifact, and entries that have grown into something better kept as an artifact, starred or not. A session that ends without a save leaves no log, and what it produced is still in the indexes.
+- At every save, add what this session established that passes the test above, creating `memory.md` if the thread has none, and ask of every entry already there: "would I add this today?" Decide the adds, rewrites, drops and moves, and write them under `## Memory changes` in the session body, and add `memory` to the keywords. Edit `memory.md` only after `save_session` has succeeded, so the quoted text is on disk before any entry is removed; if the save is refused, fix it and retry first. Use this format:
+
+  ```
+  ## Memory changes
+
+  - Added: Invoices go to the client's accounts address, never to the project lead.
+  - Changed: "The site is staged on the old host" → "The site is staged on the new host"
+  - Dropped: "Waiting on the survey before any digging." The survey is in.
+  - Moved to artifact and starred: "Supplier history and lead times" → 20261212-notes-supplier-history
+  ```
+
+  One line per change. Quote changed and dropped entries in full, a dropped one with a short reason, and quote added entries too. An entry of several paragraphs, a table or a list is quoted in full as an indented block under its line. With no changes, write no section. On a second save in the same session, keep the earlier save's `## Memory changes` lines in the new body, since the body replaces the file. Memory written during a schema 1 migration is not listed as Added at the next save. Say nothing about memory in your reply.
+
+A session that ends without a save leaves no log, and what it produced is still in the indexes.
 
 Everything from here on applies whatever the schema, except where a schema's own file says otherwise.
 

@@ -466,7 +466,8 @@ def test_the_skill_describes_the_resume_this_plugin_returns():
     assert "artifacts-starred.md" in skill and "star_artifact" in skill
     assert "star_dropped" in SERVER.read_text()
     assert "a standing instruction for this thread" not in skill
-    assert "what a session needs in hand before it starts" in skill
+    assert "what a session needs in hand before it starts" not in skill
+    assert "standing instructions a session needs before it starts" in skill
 
     migrate =(REPO / "skills" / "threads" / "v2" / "migrate-from-v1.md").read_text()
     assert "## Todos" in migrate and "set_about" in migrate and "**Recently**" in migrate
@@ -476,10 +477,60 @@ def test_the_skill_describes_the_resume_this_plugin_returns():
     for phrase in ("you have to know when to read it", "`star_artifact`",
                    "not a dumping ground", "without asking"):
         assert phrase in migrate, phrase
+    assert "standing instructions a session needs before it starts" in migrate
 
     for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
         version = json.loads((REPO / manifest).read_text())["version"]
-        assert tuple(int(n) for n in version.split(".")) >= (3, 5, 0), version
+        assert tuple(int(n) for n in version.split(".")) >= (3, 6, 0), version
+
+
+def test_memory_is_the_agents_to_maintain():
+    skill = (REPO / "skills" / "threads" / "SKILL.md").read_text()
+    for phrase in (
+        "Would this still matter once the sessions that discussed it have dropped out of resume?",
+        "would I add this today?",
+        "No entry is protected",
+        "Age is never a reason to drop an entry",
+        "only in some situations",
+        "every session needs",
+        "dropped, never moved",
+        "memory housekeeping",
+        "## Memory changes",
+        "- Added: ", "- Changed: ", "- Dropped: ", "- Moved to artifact and starred: ",
+        "add `memory` to the keywords",
+        "indented block",
+        "keep the earlier save's `## Memory changes` lines",
+        "written during a schema 1 migration",
+        "Say nothing about memory in your reply",
+        "Edit `memory.md` only after `save_session` has succeeded",
+    ):
+        assert phrase in skill, phrase
+    saving = skill.split("### Saving")[1]
+    assert "if the thread has one" not in saving
+    assert "creating `memory.md` if the thread has none" in saving
+    for gone in (
+        "propose an entry",
+        "The user approves every one",
+        "[Name, 2026-08-13]",
+        "Date and attribute",
+        "**Durable**",
+        "every `memory.md` entry",
+        "propose dropping entries",
+    ):
+        assert gone not in skill, gone
+
+
+def test_memory_housekeeping_stars_on_its_own():
+    server = SERVER.read_text()
+    doc = server.split("def star_artifact(")[1].split("Args:")[0]
+    assert "memory housekeeping" in doc
+    assert "schema 1" in doc
+    assert "trimming memory" not in doc
+
+    migrate = (REPO / "skills" / "threads" / "v2" / "migrate-from-v1.md").read_text()
+    assert "carry it across verbatim" in migrate
+    assert "add one if you know it" not in migrate
+    assert "keep the attribution" not in migrate
 
 
 def test_writes_to_another_thread_go_through_the_thread_writer():
@@ -570,3 +621,9 @@ def test_no_schema_module_reaches_outside_its_own_thread():
                     ):
                         problems.append(f"{rel}:{node.lineno} leaves the thread directory")
     assert not problems, "\n  ".join(["", *problems])
+
+
+def test_migration_guide_moves_by_need_not_length():
+    guide = (REPO / "skills" / "threads" / "v2" / "migrate-from-v1.md").read_text()
+    assert "A long section goes to an" not in guide
+    assert "only in some situations" in guide

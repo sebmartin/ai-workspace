@@ -1087,6 +1087,15 @@ class TestMemoryBudget:
         line = next(ln for ln in out.splitlines() if self.NOTICE in ln)
         assert re.findall(r"\d[\d,]*", line) == ["8,600"]
 
+    def test_the_notice_says_to_drop_and_move_at_the_next_save(self, tmp_path):
+        out = v2.compose(self._over(tmp_path), "t")
+        line = next(ln for ln in out.splitlines() if self.NOTICE in ln)
+        assert "Propose" not in line and "propose" not in line
+        assert "next save" in line
+        assert "starred artifact" in line
+        assert "every session needs" in line
+        assert "session log" in line
+
     def test_resume_never_trims_memory(self, tmp_path):
         d = self._over(tmp_path)
         before = (d / "memory.md").read_bytes()
