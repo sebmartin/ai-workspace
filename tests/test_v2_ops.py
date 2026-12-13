@@ -1239,6 +1239,23 @@ class TestTodoRefresh:
         assert out["error"] == "UNREPRESENTABLE" and "title" in out["detail"]
         assert idx.index_path(d, "todos").read_bytes() == before
 
+    def test_an_unquoted_title_with_a_hash_is_refused(self, tmp_path):
+        d, f = self._todo(tmp_path)
+        _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))
+        before = idx.index_path(d, "todos").read_bytes()
+        self._retitle(f, "Fix bug #12 now")
+        out = _reply(index_file(str(tmp_path), "t", self.LINK))
+        assert out["error"] == "TITLE_UNQUOTED_HASH"
+        assert idx.index_path(d, "todos").read_bytes() == before
+
+    @pytest.mark.parametrize("quote", ['"', "'"])
+    def test_a_quoted_title_with_a_hash_refreshes(self, tmp_path, quote):
+        d, f = self._todo(tmp_path)
+        x = _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))["id"]
+        self._retitle(f, f"{quote}Fix bug #12 now{quote}")
+        assert _reply(index_file(str(tmp_path), "t", self.LINK)) == {"id": x}
+        assert [e.title for e in idx.read(d, "todos")] == ["Fix bug #12 now"]
+
     def test_a_todo_file_whose_frontmatter_does_not_parse_is_refused(self, tmp_path):
         d, f = self._todo(tmp_path)
         _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))

@@ -515,8 +515,10 @@ def index_file(workspace_dir: str, thread_name: str, link: str,
     `UNREPRESENTABLE` when the link, the description or a todo's title would
     not survive an index line, whose `detail` names the field, `DATE_INVALID`,
     `NO_TODO_ENTRY` when no todo links a file under `todos/`,
-    `TODO_LINKED_TWICE` when more than one does, and `FILE_TITLE_MISSING` when
-    a todo file has no `title:`.
+    `TODO_LINKED_TWICE` when more than one does, `FILE_TITLE_MISSING` when
+    a todo file has no `title:`, and `TITLE_UNQUOTED_HASH` when a todo's
+    `title:` is unquoted and contains ` #`, which YAML cuts there: quote the
+    title and call again.
 
     Args:
         workspace_dir: The tracked workspace path from session context.

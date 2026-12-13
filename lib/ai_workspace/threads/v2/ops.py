@@ -109,7 +109,28 @@ def _todo_title(path: Path) -> tuple[str | None, Refusal | None]:
     title = str(fields.get("title") or "").strip()
     if not title:
         return None, Refusal("FILE_TITLE_MISSING")
+    if _title_cut_at_comment(path):
+        return None, Refusal("TITLE_UNQUOTED_HASH", title)
     return title, None
+
+
+def _title_cut_at_comment(path: Path) -> bool:
+    """True when the raw `title:` line is unquoted and holds " #".
+
+    YAML reads that as a comment and parses the title without the rest, with
+    no error, so the index would take a shortened title. The parsed fields
+    cannot show it; only the raw line can.
+    """
+    lines = path.read_text(errors="ignore")[:2000].splitlines()
+    if not lines or lines[0].strip() != "---":
+        return False
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if line.startswith("title:"):
+            raw = line[len("title:"):].strip()
+            return raw[:1] not in ("'", '"') and " #" in raw
+    return False
 
 
 def _inside(link: str) -> PurePosixPath | None:
