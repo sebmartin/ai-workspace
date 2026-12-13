@@ -198,6 +198,16 @@ def _index_one(thread, link: str, description: str = "",
     normalised = f"./{relative}"
     if (found := _already_indexed(thread.dir, kind, normalised)) is not None:
         entry, entries, retired = found
+        # A decision's state lives in its file, so a file that has been locked
+        # since it was indexed has to be read again. Retired entries are left
+        # alone: their file is no longer the record.
+        if kind == "decisions" and not retired:
+            state, refusal = _decision_state(path)
+            if refusal is not None:
+                return Indexed(""), refusal
+            if state != entry.state:
+                entry.state = state
+                idx.write(thread.dir, kind, entries, retired)
         # An empty description means "not given" rather than "set it to
         # nothing", the same conversion every other optional field makes at this
         # boundary. Without it, re-indexing to correct a link would silently

@@ -1103,6 +1103,62 @@ class TestDecisions:
         assert fields["summary"] == summary
 
 
+class TestDecisionRefresh:
+    def _proposed(self, tmp_path):
+        d = _thread(tmp_path)
+        log_decision(str(tmp_path), "t", "Use X", "Chose X.", "# Use X\n")
+        did = _only_id(d, "decisions")
+        return d, did, d / "decisions" / f"{did}.md", f"./decisions/{did}.md"
+
+    def _set(self, f, old, new):
+        f.write_text(f.read_text().replace(old, new, 1))
+
+    @pytest.mark.parametrize("state", ["locked", "partially-locked"])
+    def test_locking_a_decision_updates_its_line(self, tmp_path, state):
+        d, did, f, link = self._proposed(tmp_path)
+        self._set(f, "state: proposed", f"state: {state}")
+        assert _reply(index_file(str(tmp_path), "t", link)) == {"id": did}
+        entries = idx.read(d, "decisions")
+        assert [(e.id, e.state, e.link) for e in entries] == [(did, state, link)]
+        assert idx.read(d, "decisions", retired=True) == []
+
+    @pytest.mark.parametrize("old,new,detail", [
+        ("state: proposed", "state: superseded", "superseded"),
+        ("state: proposed", "status: locked", ""),
+    ])
+    def test_a_state_that_is_not_in_force_is_refused(self, tmp_path, old, new, detail):
+        d, _did, f, link = self._proposed(tmp_path)
+        before = idx.index_path(d, "decisions").read_bytes()
+        self._set(f, old, new)
+        out = _reply(index_file(str(tmp_path), "t", link))
+        assert out == {"error": "FILE_STATE_UNKNOWN", "detail": detail}
+        assert idx.index_path(d, "decisions").read_bytes() == before
+
+    def test_frontmatter_that_does_not_parse_is_refused(self, tmp_path):
+        d, _did, f, link = self._proposed(tmp_path)
+        before = idx.index_path(d, "decisions").read_bytes()
+        self._set(f, "state: proposed", "state: locked\nnote: Chose X: simplest")
+        out = _reply(index_file(str(tmp_path), "t", link))
+        assert out["error"] == "FRONTMATTER_UNPARSEABLE"
+        assert idx.index_path(d, "decisions").read_bytes() == before
+
+    def test_an_unchanged_file_writes_nothing(self, tmp_path):
+        d, did, _f, link = self._proposed(tmp_path)
+        index_before = idx.index_path(d, "decisions").read_bytes()
+        readme_before = (d / "README.md").read_bytes()
+        assert _reply(index_file(str(tmp_path), "t", link)) == {"id": did}
+        assert idx.index_path(d, "decisions").read_bytes() == index_before
+        assert (d / "README.md").read_bytes() == readme_before
+
+    def test_a_retired_decision_is_not_read(self, tmp_path):
+        d, did, f, link = self._proposed(tmp_path)
+        retire_decision(str(tmp_path), "t", did, "withdrawn")
+        before = idx.index_path(d, "decisions", retired=True).read_bytes()
+        f.write_text("---\ntitle: X\nnote: Chose X: simplest\n---\nx\n")
+        assert _reply(index_file(str(tmp_path), "t", link)) == {"id": did}
+        assert idx.index_path(d, "decisions", retired=True).read_bytes() == before
+
+
 class TestArtifacts:
     def _artifact(self, d, name="20260101-notes.md"):
         (d / "artifacts").mkdir(parents=True, exist_ok=True)
