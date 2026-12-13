@@ -68,6 +68,22 @@ class Refusal(NamedTuple):
     detail: str = ""
 
 
+def _frontmatter(path: Path) -> tuple[dict | None, Refusal | None]:
+    """A file's frontmatter fields, or why they cannot be had.
+
+    The parser's own complaint is passed on as the detail: it names a line and
+    a column and the real fault, and guessing at a cause would send the reader
+    to the wrong fix whenever the guess was wrong.
+    """
+    try:
+        fields, _ = split_frontmatter(path.read_text(errors="ignore")[:2000], path)
+    except OSError as e:
+        return None, Refusal("UNREADABLE", str(e))
+    except ValueError as e:
+        return None, Refusal("FRONTMATTER_UNPARSEABLE", str(e))
+    return fields, None
+
+
 def _decision_state(path: Path) -> tuple[str | None, Refusal | None]:
     """A decision's state, or why it has none.
 
@@ -75,19 +91,25 @@ def _decision_state(path: Path) -> tuple[str | None, Refusal | None]:
     wrong fix. A file whose frontmatter is invalid YAML usually states a
     perfectly good state; it just cannot be read.
     """
-    try:
-        fields, _ = split_frontmatter(path.read_text(errors="ignore")[:2000], path)
-    except OSError as e:
-        return None, Refusal("UNREADABLE", str(e))
-    except ValueError as e:
-        # The parser's own complaint, which names a line and a column and the
-        # real fault. Guessing at a cause here would send the reader to the
-        # wrong fix whenever the guess was wrong.
-        return None, Refusal("FRONTMATTER_UNPARSEABLE", str(e))
+    fields, refusal = _frontmatter(path)
+    if refusal is not None or fields is None:
+        return None, refusal
     state = str(fields.get("state") or "").strip()
     if state in idx.IN_FORCE["decisions"]:
         return state, None
     return None, Refusal("FILE_STATE_UNKNOWN", state)
+
+
+def _todo_title(path: Path) -> tuple[str | None, Refusal | None]:
+    """A todo file's title, or why it has none. Stripped, and a YAML number
+    such as `title: 2027` becomes "2027"."""
+    fields, refusal = _frontmatter(path)
+    if refusal is not None or fields is None:
+        return None, refusal
+    title = str(fields.get("title") or "").strip()
+    if not title:
+        return None, Refusal("FILE_TITLE_MISSING")
+    return title, None
 
 
 def _inside(link: str) -> PurePosixPath | None:
@@ -163,6 +185,40 @@ class Indexed(NamedTuple):
     was: str | None = None
 
 
+def _refresh_todo(thread_dir: Path, relative: PurePosixPath) -> tuple[Indexed, Refusal | None]:
+    """Set the title of the one in-force todo that links this file from the
+    file's own `title:`. Never creates an entry and never moves one.
+
+    Retired todos are not looked at: their file is no longer the record.
+    """
+    path = thread_dir / relative
+    if not path.exists():
+        return Indexed(""), Refusal("MISSING")
+    if not idx.is_content(path):
+        return Indexed(""), Refusal("METADATA")
+
+    link = f"./{relative}"
+    entries = idx.read(thread_dir, "todos")
+    linking = [e for e in entries if e.link == link]
+    if not linking:
+        return Indexed(""), Refusal("NO_TODO_ENTRY", link)
+    if len(linking) > 1:
+        return Indexed(""), Refusal("TODO_LINKED_TWICE", ", ".join(e.id for e in linking))
+    entry = linking[0]
+
+    title, refusal = _todo_title(path)
+    if refusal is not None or title is None:
+        return Indexed(""), refusal
+    if title == entry.title:
+        return Indexed(entry.id), None
+    was, entry.title = entry.title, title
+    if (unreadable := idx.unrepresentable(entry)) is not None:
+        entry.title = was
+        return Indexed(""), Refusal("UNREPRESENTABLE", unreadable)
+    idx.write(thread_dir, "todos", entries)
+    return Indexed(entry.id), None
+
+
 def _index_one(thread, link: str, description: str = "",
                when: date | None = None) -> tuple[Indexed, Refusal | None]:
     """Derive an entry for one existing file and add it. `(Indexed, error)`.
@@ -172,6 +228,9 @@ def _index_one(thread, link: str, description: str = "",
     file and reported success for both. Nothing else could edit a description
     either, so a thread that migrated with long ones had no way back.
 
+    A path under `todos/` only refreshes the title of the in-force todo that
+    links it; it never creates a todo entry.
+
     No render: the caller does that once, so indexing sixty-six sessions
     rewrites the README once rather than sixty-six times.
     """
@@ -180,6 +239,8 @@ def _index_one(thread, link: str, description: str = "",
         return Indexed(""), Refusal("OUTSIDE_THREAD")
 
     kind = relative.parts[0]
+    if kind == "todos":
+        return _refresh_todo(thread.dir, relative)
     if kind not in _FILE_KINDS:
         return Indexed(""), Refusal("NOT_INDEXABLE", kind)
 
