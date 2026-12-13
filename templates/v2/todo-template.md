@@ -1,5 +1,5 @@
 ---
-title: [Todo Title]
+title: "[Todo Title]"
 state: backlog # started | next | backlog | parked | done | dropped
 ---
 

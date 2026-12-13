@@ -930,6 +930,55 @@ class TestOrderAcrossTiers:
         assert out["ordered"] == 1
         assert out["file_unchanged"] == ["./todos/x.md"]
 
+
+class TestSyncStaysInItsDirectory:
+    LOCKED = "---\ntitle: D\nstate: locked\n---\n\n# D\n"
+
+    def _todo_on_decision(self, tmp_path, state="backlog"):
+        d = _thread(tmp_path)
+        f = d / "decisions" / "20260101-d.md"
+        f.write_text(self.LOCKED)
+        todo_id = _reply(add_todo(str(tmp_path), "t", "T",
+                                  "./decisions/20260101-d.md", state=state))["id"]
+        return d, f, todo_id
+
+    def test_retiring_a_todo_leaves_a_linked_decision_alone(self, tmp_path):
+        _d, f, todo_id = self._todo_on_decision(tmp_path)
+        out = _reply(retire_todo(str(tmp_path), "t", todo_id, "dropped"))
+        assert "file_unchanged" not in out
+        assert f.read_text() == self.LOCKED
+
+    def test_changing_a_todo_state_leaves_a_linked_decision_alone(self, tmp_path):
+        _d, f, todo_id = self._todo_on_decision(tmp_path)
+        out = _reply(set_todo_state(str(tmp_path), "t", todo_id, "parked"))
+        assert "file_unchanged" not in out
+        assert f.read_text() == self.LOCKED
+
+    def test_ordering_across_tiers_leaves_a_linked_decision_alone(self, tmp_path):
+        d, f, todo_id = self._todo_on_decision(tmp_path)
+        n1 = _add(str(tmp_path), "N1", state="next")
+        out = _reply(order_todos(str(tmp_path), "t", [todo_id], f"after:{n1}"))
+        assert "file_unchanged" not in out
+        assert [e.state for e in idx.read(d, "todos") if e.id == todo_id] == ["next"]
+        assert f.read_text() == self.LOCKED
+
+    def test_a_todo_on_a_file_without_frontmatter_outside_todos_reports_nothing(self, tmp_path):
+        _thread(tmp_path)
+        todo_id = _add(str(tmp_path), "X")          # links ./s.md, "stub\n"
+        assert "file_unchanged" not in _reply(
+            retire_todo(str(tmp_path), "t", todo_id, "done"))
+
+    def test_retiring_a_decision_leaves_a_file_outside_decisions_alone(self, tmp_path):
+        d = _thread(tmp_path)
+        a = d / "artifacts" / "20260101-a.md"
+        a.write_text("---\nstate: current\n---\nx\n")
+        idx.add(d, "decisions", idx.Entry("20260101-d", "proposed", "20260101-d",
+                                          "./artifacts/20260101-a.md"))
+        out = _reply(retire_decision(str(tmp_path), "t", "20260101-d", "withdrawn"))
+        assert "file_unchanged" not in out
+        assert a.read_text() == "---\nstate: current\n---\nx\n"
+
+
 class TestListTodos:
     FOUR = ("started", "next", "backlog", "parked")
 
@@ -1052,6 +1101,221 @@ class TestDecisions:
         path = next((d / "decisions").glob("*.md"))
         fields, _ = split_frontmatter(path.read_text(), path)
         assert fields["summary"] == summary
+
+
+class TestDecisionRefresh:
+    def _proposed(self, tmp_path):
+        d = _thread(tmp_path)
+        log_decision(str(tmp_path), "t", "Use X", "Chose X.", "# Use X\n")
+        did = _only_id(d, "decisions")
+        return d, did, d / "decisions" / f"{did}.md", f"./decisions/{did}.md"
+
+    def _set(self, f, old, new):
+        f.write_text(f.read_text().replace(old, new, 1))
+
+    @pytest.mark.parametrize("state", ["locked", "partially-locked"])
+    def test_locking_a_decision_updates_its_line(self, tmp_path, state):
+        d, did, f, link = self._proposed(tmp_path)
+        self._set(f, "state: proposed", f"state: {state}")
+        assert _reply(index_file(str(tmp_path), "t", link)) == {"id": did}
+        entries = idx.read(d, "decisions")
+        assert [(e.id, e.state, e.link) for e in entries] == [(did, state, link)]
+        assert idx.read(d, "decisions", retired=True) == []
+
+    @pytest.mark.parametrize("old,new,detail", [
+        ("state: proposed", "state: superseded", "superseded"),
+        ("state: proposed", "status: locked", ""),
+    ])
+    def test_a_state_that_is_not_in_force_is_refused(self, tmp_path, old, new, detail):
+        d, _did, f, link = self._proposed(tmp_path)
+        before = idx.index_path(d, "decisions").read_bytes()
+        self._set(f, old, new)
+        out = _reply(index_file(str(tmp_path), "t", link))
+        assert out == {"error": "FILE_STATE_UNKNOWN", "detail": detail}
+        assert idx.index_path(d, "decisions").read_bytes() == before
+
+    def test_frontmatter_that_does_not_parse_is_refused(self, tmp_path):
+        d, _did, f, link = self._proposed(tmp_path)
+        before = idx.index_path(d, "decisions").read_bytes()
+        self._set(f, "state: proposed", "state: locked\nnote: Chose X: simplest")
+        out = _reply(index_file(str(tmp_path), "t", link))
+        assert out["error"] == "FRONTMATTER_UNPARSEABLE"
+        assert idx.index_path(d, "decisions").read_bytes() == before
+
+    def test_an_unchanged_file_writes_nothing(self, tmp_path):
+        d, did, _f, link = self._proposed(tmp_path)
+        index_before = idx.index_path(d, "decisions").read_bytes()
+        readme_before = (d / "README.md").read_bytes()
+        assert _reply(index_file(str(tmp_path), "t", link)) == {"id": did}
+        assert idx.index_path(d, "decisions").read_bytes() == index_before
+        assert (d / "README.md").read_bytes() == readme_before
+
+    def test_a_retired_decision_is_not_read(self, tmp_path):
+        d, did, f, link = self._proposed(tmp_path)
+        retire_decision(str(tmp_path), "t", did, "withdrawn")
+        before = idx.index_path(d, "decisions", retired=True).read_bytes()
+        f.write_text("---\ntitle: X\nnote: Chose X: simplest\n---\nx\n")
+        assert _reply(index_file(str(tmp_path), "t", link)) == {"id": did}
+        assert idx.index_path(d, "decisions", retired=True).read_bytes() == before
+
+
+class TestTodoRefresh:
+    LINK = "./todos/20260101-x.md"
+
+    def _todo(self, tmp_path, title="Old", state="next"):
+        d = _thread(tmp_path)
+        f = d / "todos" / "20260101-x.md"
+        f.write_text(f"---\ntitle: {title}\nstate: {state}\n---\n\n# {title}\n")
+        return d, f
+
+    def _retitle(self, f, frontmatter_title):
+        text = f.read_text()
+        f.write_text(re.sub(r"(?m)^title: .*$", lambda _: f"title: {frontmatter_title}", text, count=1))
+
+    def test_renaming_a_todo_updates_its_line_and_nothing_else(self, tmp_path):
+        d, f = self._todo(tmp_path)
+        ws = str(tmp_path)
+        _add(ws, "A", state="next")
+        x = _reply(add_todo(ws, "t", "Old", self.LINK, state="next"))["id"]
+        _add(ws, "C", state="next")
+        before = [(e.id, e.state, e.link) for e in idx.read(d, "todos")]
+        self._retitle(f, "New")
+        assert _reply(index_file(ws, "t", self.LINK)) == {"id": x}
+        after = idx.read(d, "todos")
+        assert [(e.id, e.state, e.link) for e in after] == before
+        assert [e.title for e in after] == ["A", "New", "C"]
+        readme = (d / "README.md").read_text()
+        assert f"[New]({self.LINK})" in readme and "[Old]" not in readme
+
+    def test_a_file_no_todo_links_is_refused(self, tmp_path):
+        d, _f = self._todo(tmp_path)
+        readme = (d / "README.md").read_bytes()
+        out = _reply(index_file(str(tmp_path), "t", self.LINK))
+        assert out == {"error": "NO_TODO_ENTRY", "detail": self.LINK}
+        assert idx.read(d, "todos") == []
+        assert (d / "README.md").read_bytes() == readme
+
+    def test_a_file_two_todos_link_is_refused(self, tmp_path):
+        d, f = self._todo(tmp_path)
+        ws = str(tmp_path)
+        a = _reply(add_todo(ws, "t", "Old", self.LINK))["id"]
+        b = _reply(add_todo(ws, "t", "Old too", self.LINK))["id"]
+        before = idx.index_path(d, "todos").read_bytes()
+        self._retitle(f, "New")
+        out = _reply(index_file(ws, "t", self.LINK))
+        assert out["error"] == "TODO_LINKED_TWICE"
+        assert set(out["detail"].split(", ")) == {a, b}
+        assert idx.index_path(d, "todos").read_bytes() == before
+
+    def test_only_the_in_force_todo_is_renamed(self, tmp_path):
+        d, f = self._todo(tmp_path)
+        ws = str(tmp_path)
+        old = _reply(add_todo(ws, "t", "Old", self.LINK))["id"]
+        retire_todo(ws, "t", old, "dropped")
+        new = _reply(add_todo(ws, "t", "Old", self.LINK))["id"]
+        self._retitle(f, "New")
+        assert _reply(index_file(ws, "t", self.LINK)) == {"id": new}
+        assert [(e.id, e.title) for e in idx.read(d, "todos")] == [(new, "New")]
+        assert [(e.id, e.title) for e in idx.read(d, "todos", retired=True)] == [(old, "Old")]
+
+    @pytest.mark.parametrize("frontmatter", [
+        "---\nstate: next\n---\n", '---\ntitle: ""\n---\n', '---\ntitle: "   "\n---\n',
+    ])
+    def test_a_missing_or_empty_title_is_refused(self, tmp_path, frontmatter):
+        d, f = self._todo(tmp_path)
+        _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))
+        before = idx.index_path(d, "todos").read_bytes()
+        f.write_text(frontmatter)
+        assert _reply(index_file(str(tmp_path), "t", self.LINK))["error"] == "FILE_TITLE_MISSING"
+        assert idx.index_path(d, "todos").read_bytes() == before
+
+    @pytest.mark.parametrize("title", ['"a ] b"', '"one\\ntwo"'])
+    def test_a_title_a_line_cannot_hold_is_refused(self, tmp_path, title):
+        d, f = self._todo(tmp_path)
+        _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))
+        before = idx.index_path(d, "todos").read_bytes()
+        self._retitle(f, title)
+        out = _reply(index_file(str(tmp_path), "t", self.LINK))
+        assert out["error"] == "UNREPRESENTABLE" and "title" in out["detail"]
+        assert idx.index_path(d, "todos").read_bytes() == before
+
+    def test_an_unquoted_title_with_a_hash_is_refused(self, tmp_path):
+        d, f = self._todo(tmp_path)
+        _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))
+        before = idx.index_path(d, "todos").read_bytes()
+        self._retitle(f, "Fix bug #12 now")
+        out = _reply(index_file(str(tmp_path), "t", self.LINK))
+        assert out["error"] == "TITLE_UNQUOTED_HASH"
+        assert idx.index_path(d, "todos").read_bytes() == before
+
+    @pytest.mark.parametrize("quote", ['"', "'"])
+    def test_a_quoted_title_with_a_hash_refreshes(self, tmp_path, quote):
+        d, f = self._todo(tmp_path)
+        x = _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))["id"]
+        self._retitle(f, f"{quote}Fix bug #12 now{quote}")
+        assert _reply(index_file(str(tmp_path), "t", self.LINK)) == {"id": x}
+        assert [e.title for e in idx.read(d, "todos")] == ["Fix bug #12 now"]
+
+    def test_a_todo_file_whose_frontmatter_does_not_parse_is_refused(self, tmp_path):
+        d, f = self._todo(tmp_path)
+        _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))
+        before = idx.index_path(d, "todos").read_bytes()
+        self._retitle(f, "Fix: the thing")
+        out = _reply(index_file(str(tmp_path), "t", self.LINK))
+        assert out["error"] == "FRONTMATTER_UNPARSEABLE"
+        assert idx.index_path(d, "todos").read_bytes() == before
+
+    def test_an_unchanged_file_writes_nothing(self, tmp_path):
+        d, _f = self._todo(tmp_path)
+        x = _reply(add_todo(str(tmp_path), "t", "Old", self.LINK, state="next"))["id"]
+        index_before = idx.index_path(d, "todos").read_bytes()
+        readme_before = (d / "README.md").read_bytes()
+        assert _reply(index_file(str(tmp_path), "t", self.LINK)) == {"id": x}
+        assert idx.index_path(d, "todos").read_bytes() == index_before
+        assert (d / "README.md").read_bytes() == readme_before
+
+    def test_description_and_date_are_ignored(self, tmp_path):
+        d, f = self._todo(tmp_path)
+        x = _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))["id"]
+        self._retitle(f, "New")
+        out = _reply(index_file(str(tmp_path), "t", self.LINK, "y" * 300, "2020-01-01"))
+        assert out == {"id": x}
+        entry = idx.read(d, "todos")[0]
+        assert (entry.id, entry.title, entry.description) == (x, "New", "")
+
+    def test_a_link_without_the_dot_slash_finds_the_same_todo(self, tmp_path):
+        d, f = self._todo(tmp_path)
+        x = _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))["id"]
+        self._retitle(f, "New")
+        assert _reply(index_file(str(tmp_path), "t", "todos/20260101-x.md")) == {"id": x}
+        assert idx.read(d, "todos")[0].title == "New"
+
+    def test_a_padded_title_is_stripped(self, tmp_path):
+        d, f = self._todo(tmp_path)
+        _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))
+        self._retitle(f, '"  New  "')
+        index_file(str(tmp_path), "t", self.LINK)
+        assert idx.read(d, "todos")[0].title == "New"
+        self._retitle(f, "2027")
+        index_file(str(tmp_path), "t", self.LINK)
+        assert idx.read(d, "todos")[0].title == "2027"
+
+    def test_a_quoted_title_keeps_a_hash(self, tmp_path):
+        d, f = self._todo(tmp_path)
+        _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))
+        self._retitle(f, '"Fix login bug #42"')
+        index_file(str(tmp_path), "t", self.LINK)
+        assert idx.read(d, "todos")[0].title == "Fix login bug #42"
+
+    def test_a_damaged_index_refuses_the_refresh(self, tmp_path):
+        d, f = self._todo(tmp_path)
+        _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))
+        broken = idx.index_path(d, "decisions")
+        broken.write_text("- not a line the index can read\n")
+        before = idx.index_path(d, "todos").read_bytes()
+        self._retitle(f, "New")
+        assert "INDEX_UNREADABLE" in index_file(str(tmp_path), "t", self.LINK)
+        assert idx.index_path(d, "todos").read_bytes() == before
 
 
 class TestArtifacts:

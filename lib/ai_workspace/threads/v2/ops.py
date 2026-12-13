@@ -68,6 +68,22 @@ class Refusal(NamedTuple):
     detail: str = ""
 
 
+def _frontmatter(path: Path) -> tuple[dict | None, Refusal | None]:
+    """A file's frontmatter fields, or why they cannot be had.
+
+    The parser's own complaint is passed on as the detail: it names a line and
+    a column and the real fault, and guessing at a cause would send the reader
+    to the wrong fix whenever the guess was wrong.
+    """
+    try:
+        fields, _ = split_frontmatter(path.read_text(errors="ignore")[:2000], path)
+    except OSError as e:
+        return None, Refusal("UNREADABLE", str(e))
+    except ValueError as e:
+        return None, Refusal("FRONTMATTER_UNPARSEABLE", str(e))
+    return fields, None
+
+
 def _decision_state(path: Path) -> tuple[str | None, Refusal | None]:
     """A decision's state, or why it has none.
 
@@ -75,19 +91,46 @@ def _decision_state(path: Path) -> tuple[str | None, Refusal | None]:
     wrong fix. A file whose frontmatter is invalid YAML usually states a
     perfectly good state; it just cannot be read.
     """
-    try:
-        fields, _ = split_frontmatter(path.read_text(errors="ignore")[:2000], path)
-    except OSError as e:
-        return None, Refusal("UNREADABLE", str(e))
-    except ValueError as e:
-        # The parser's own complaint, which names a line and a column and the
-        # real fault. Guessing at a cause here would send the reader to the
-        # wrong fix whenever the guess was wrong.
-        return None, Refusal("FRONTMATTER_UNPARSEABLE", str(e))
+    fields, refusal = _frontmatter(path)
+    if refusal is not None or fields is None:
+        return None, refusal
     state = str(fields.get("state") or "").strip()
     if state in idx.IN_FORCE["decisions"]:
         return state, None
     return None, Refusal("FILE_STATE_UNKNOWN", state)
+
+
+def _todo_title(path: Path) -> tuple[str | None, Refusal | None]:
+    """A todo file's title, or why it has none. Stripped, and a YAML number
+    such as `title: 2027` becomes "2027"."""
+    fields, refusal = _frontmatter(path)
+    if refusal is not None or fields is None:
+        return None, refusal
+    title = str(fields.get("title") or "").strip()
+    if not title:
+        return None, Refusal("FILE_TITLE_MISSING")
+    if _title_cut_at_comment(path):
+        return None, Refusal("TITLE_UNQUOTED_HASH", title)
+    return title, None
+
+
+def _title_cut_at_comment(path: Path) -> bool:
+    """True when the raw `title:` line is unquoted and holds " #".
+
+    YAML reads that as a comment and parses the title without the rest, with
+    no error, so the index would take a shortened title. The parsed fields
+    cannot show it; only the raw line can.
+    """
+    lines = path.read_text(errors="ignore")[:2000].splitlines()
+    if not lines or lines[0].strip() != "---":
+        return False
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if line.startswith("title:"):
+            raw = line[len("title:"):].strip()
+            return raw[:1] not in ("'", '"') and " #" in raw
+    return False
 
 
 def _inside(link: str) -> PurePosixPath | None:
@@ -163,6 +206,40 @@ class Indexed(NamedTuple):
     was: str | None = None
 
 
+def _refresh_todo(thread_dir: Path, relative: PurePosixPath) -> tuple[Indexed, Refusal | None]:
+    """Set the title of the one in-force todo that links this file from the
+    file's own `title:`. Never creates an entry and never moves one.
+
+    Retired todos are not looked at: their file is no longer the record.
+    """
+    path = thread_dir / relative
+    if not path.exists():
+        return Indexed(""), Refusal("MISSING")
+    if not idx.is_content(path):
+        return Indexed(""), Refusal("METADATA")
+
+    link = f"./{relative}"
+    entries = idx.read(thread_dir, "todos")
+    linking = [e for e in entries if e.link == link]
+    if not linking:
+        return Indexed(""), Refusal("NO_TODO_ENTRY", link)
+    if len(linking) > 1:
+        return Indexed(""), Refusal("TODO_LINKED_TWICE", ", ".join(e.id for e in linking))
+    entry = linking[0]
+
+    title, refusal = _todo_title(path)
+    if refusal is not None or title is None:
+        return Indexed(""), refusal
+    if title == entry.title:
+        return Indexed(entry.id), None
+    was, entry.title = entry.title, title
+    if (unreadable := idx.unrepresentable(entry)) is not None:
+        entry.title = was
+        return Indexed(""), Refusal("UNREPRESENTABLE", unreadable)
+    idx.write(thread_dir, "todos", entries)
+    return Indexed(entry.id), None
+
+
 def _index_one(thread, link: str, description: str = "",
                when: date | None = None) -> tuple[Indexed, Refusal | None]:
     """Derive an entry for one existing file and add it. `(Indexed, error)`.
@@ -172,6 +249,9 @@ def _index_one(thread, link: str, description: str = "",
     file and reported success for both. Nothing else could edit a description
     either, so a thread that migrated with long ones had no way back.
 
+    A path under `todos/` only refreshes the title of the in-force todo that
+    links it; it never creates a todo entry.
+
     No render: the caller does that once, so indexing sixty-six sessions
     rewrites the README once rather than sixty-six times.
     """
@@ -180,6 +260,8 @@ def _index_one(thread, link: str, description: str = "",
         return Indexed(""), Refusal("OUTSIDE_THREAD")
 
     kind = relative.parts[0]
+    if kind == "todos":
+        return _refresh_todo(thread.dir, relative)
     if kind not in _FILE_KINDS:
         return Indexed(""), Refusal("NOT_INDEXABLE", kind)
 
@@ -198,6 +280,16 @@ def _index_one(thread, link: str, description: str = "",
     normalised = f"./{relative}"
     if (found := _already_indexed(thread.dir, kind, normalised)) is not None:
         entry, entries, retired = found
+        # A decision's state lives in its file, so a file that has been locked
+        # since it was indexed has to be read again. Retired entries are left
+        # alone: their file is no longer the record.
+        if kind == "decisions" and not retired:
+            state, refusal = _decision_state(path)
+            if refusal is not None:
+                return Indexed(""), refusal
+            if state != entry.state:
+                entry.state = state
+                idx.write(thread.dir, kind, entries, retired)
         # An empty description means "not given" rather than "set it to
         # nothing", the same conversion every other optional field makes at this
         # boundary. Without it, re-indexing to correct a link would silently
@@ -406,7 +498,7 @@ def retire_todo(thread, todo_id: str, state: str) -> str:
     before = [idx.Entry(e.id, e.state, e.title, e.link, e.description) for e in entries]
     if error := idx.retire(thread.dir, "todos", todo_id, state):
         return json.dumps(error)
-    stale = _sync_file_state(thread.dir, entry, state) if entry else ""
+    stale = _sync_file_state(thread.dir, "todos", entry, state) if entry else ""
     render.render(thread.dir)
     reply: dict = {"id": todo_id}
     if stale:
@@ -415,7 +507,7 @@ def retire_todo(thread, todo_id: str, state: str) -> str:
     return json.dumps(reply)
 
 
-def _sync_file_state(thread_dir: Path, entry, state: str) -> str:
+def _sync_file_state(thread_dir: Path, kind: str, entry, state: str) -> str:
     """Set the entry file's own `state:` to match the index, so an entry found
     by grep says what it is.
 
@@ -423,8 +515,14 @@ def _sync_file_state(thread_dir: Path, entry, state: str) -> str:
     frontmatter has no `state:` field now disagrees with the index, and
     nothing else would say so, which includes a file written when the field
     was called `status:`. An external link names no file, which is not a
-    failure.
+    failure. A link outside the entry's own `kind` directory is someone
+    else's file: it is left alone and nothing is reported.
     """
+    if idx.external(entry.link):
+        return ""
+    relative = _inside(entry.link)
+    if relative is None or relative.parts[0] != kind:
+        return ""
     path = _entry_file(thread_dir, entry.link)
     if path is None:
         return ""
@@ -458,7 +556,7 @@ def set_state(thread, kind: str, entry_id: str, state: str) -> str:
     else:
         entry.state = state
     idx.write(thread.dir, kind, entries)
-    stale = _sync_file_state(thread.dir, entry, state)
+    stale = _sync_file_state(thread.dir, kind, entry, state)
     render.render(thread.dir)
     reply: dict = {"id": entry_id}
     if stale:
@@ -505,7 +603,7 @@ def order_todos(thread, todo_ids: list[str], place: str = "") -> str:
     entries = todos_mod.reordered(entries, todo_ids, where.at)
     idx.write(thread.dir, "todos", entries)
     stale = [link for entry in changed
-             if (link := _sync_file_state(thread.dir, entry, where.tier))]
+             if (link := _sync_file_state(thread.dir, "todos", entry, where.tier))]
     render.render(thread.dir)
     reply: dict = {"ordered": len(todo_ids)}
     if stale:
@@ -566,7 +664,7 @@ def retire_decision(thread, decision_id: str, state: str) -> str:
     entry = idx.find(entries, decision_id)
     if error := idx.retire(thread.dir, "decisions", decision_id, state):
         return json.dumps(error)
-    stale = _sync_file_state(thread.dir, entry, state) if entry else ""
+    stale = _sync_file_state(thread.dir, "decisions", entry, state) if entry else ""
     render.render(thread.dir)
     reply: dict = {"id": decision_id}
     if stale:

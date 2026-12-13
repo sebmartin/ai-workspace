@@ -261,8 +261,8 @@ def add_todo(workspace_dir: str, thread_name: str, title: str, link: str,
 def retire_todo(workspace_dir: str, thread_name: str, todo_id: str, state: str) -> str:
     """Retire a todo as done or dropped.
 
-    When the todo's link names a file, its `state:` line is rewritten to
-    match, so a finished todo found by grep does not still read
+    When the todo's link names its own file under `todos/`, its `state:` line
+    is rewritten to match, so a finished todo found by grep does not still read
     its old state.
 
     Returns `{"id": ...}`, plus `file_unchanged` naming that file when its
@@ -291,8 +291,8 @@ def set_todo_state(workspace_dir: str, thread_name: str, todo_id: str, state: st
     lands at the bottom of the new tier, and one demoted to a later tier at the
     top. Call it when the user asks to start, park or unpark a todo.
 
-    When the todo's link names a file, its `state:` line is rewritten to
-    match, so a parked todo found by grep does not still read its old state.
+    When the todo's link names its own file under `todos/`, its `state:` line
+    is rewritten to match, so a parked todo found by grep does not still read its old state.
 
     Returns `{"id": ...}`, plus `file_unchanged` naming the todo's file
     when its `state:` line could not be found. The index and the file then
@@ -325,7 +325,8 @@ def order_todos(workspace_dir: str, thread_name: str, todo_ids: list[str],
     this once they agree.
 
     `before:` and `after:` move the todos into the anchor's tier and change
-    their state, and their files' `state:` lines, to match. `top` and `end`
+    their state, and the `state:` line of each one's own file under `todos/`,
+    to match. `top` and `end`
     stay within the todos' own tier, and refuse `TIERS_DIFFER` when they come
     from more than one.
 
@@ -496,6 +497,12 @@ def index_file(workspace_dir: str, thread_name: str, link: str,
     description or repair an unknown date. Passing no description leaves the
     existing one alone.
 
+    Calling it again on an indexed decision also re-reads its `state:`, so to
+    lock one, edit `state:` in the file and call this. On a file under
+    `todos/` it only refreshes: the todo linking that file takes the file's
+    `title:`, and its id, link, state and place stay as they are. It never
+    creates a todo entry; add_todo does.
+
     Returns JSON: `{"id": "20260316-summary-auth-flow"}`, with `"undated": true`
     when nothing said what date the file is from, so it took 19700101, and
     `"was"` carrying the previous id when a date changed it. Use the new one
@@ -505,8 +512,13 @@ def index_file(workspace_dir: str, thread_name: str, link: str,
     codes as index_directory, plus `MISSING` when the link resolves to nothing,
     `METADATA` for a dotfile, which is never content,
     `DESCRIPTION_TOO_LONG`, whose `detail` is the limit in characters,
-    `UNREPRESENTABLE` when the link or the description would not survive an
-    index line, whose `detail` names the field, and `DATE_INVALID`.
+    `UNREPRESENTABLE` when the link, the description or a todo's title would
+    not survive an index line, whose `detail` names the field, `DATE_INVALID`,
+    `NO_TODO_ENTRY` when no todo links a file under `todos/`,
+    `TODO_LINKED_TWICE` when more than one does, `FILE_TITLE_MISSING` when
+    a todo file has no `title:`, and `TITLE_UNQUOTED_HASH` when a todo's
+    `title:` is unquoted and contains ` #`, which YAML cuts there: quote the
+    title and call again.
 
     Args:
         workspace_dir: The tracked workspace path from session context.

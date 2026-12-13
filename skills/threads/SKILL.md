@@ -168,6 +168,18 @@ Name the file `todos/YYYYMMDD-slug.md` and start it from
 `get_skill_file("templates/v2/todo-template.md")`. Write it before calling
 `add_todo`, which refuses a thread path with no file behind it. Set the file's `state:` line to the state you will pass, because `add_todo` does not touch the file and the template says `backlog`.
 
+**Renaming a todo.** Edit `title:` in the todo's file, and the `# ` heading
+that repeats it in the body, then call `index_file` on the file. Write the
+title as a double-quoted string, such as `title: "Fix login bug #42"`. Left
+bare, YAML reads ` #` as the start of a comment and the index gets the title
+cut short with no error. The id and
+place stay. Don't retire it and add it again, since that records it as dropped
+and gives the file a second id. A todo whose link is not its own file under
+`todos/` (an issue URL, say) can't be renamed this way: tell the user, and
+retire and re-add it only if they ask. An id's slug carries no meaning. It is
+made from the title once and never updated, so after a rename it can mislead:
+take context from the title and the file, never the slug.
+
 **Linking two threads has no tool.** The three link fields in the header are
 hand-edited, and the work is judgement rather than mechanism: you have to look
 at the thread on the other end, read what it already says, and decide whether it
@@ -175,6 +187,11 @@ can be written to at all. Fetch
 `skills/threads/v2/link-thread.md` when the user asks for a link.
 
 **A decision is a choice that was made.** Its summary loads on every resume, so do not even propose one whose rejected alternative you cannot name, or that dies with this task; that is a session log entry.
+
+**Locking a decision.** Once the user says to lock it, edit `state:` in its
+file to `locked` or `partially-locked`, and the `> Status:` line in the body
+that repeats it, then call `index_file` on the file. Don't log it again to
+supersede the original.
 
 ### Todos
 
