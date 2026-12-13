@@ -169,7 +169,10 @@ Name the file `todos/YYYYMMDD-slug.md` and start it from
 `add_todo`, which refuses a thread path with no file behind it. Set the file's `state:` line to the state you will pass, because `add_todo` does not touch the file and the template says `backlog`.
 
 **Renaming a todo.** Edit `title:` in the todo's file, and the `# ` heading
-that repeats it in the body, then call `index_file` on the file. The id and
+that repeats it in the body, then call `index_file` on the file. Write the
+title as a double-quoted string, such as `title: "Fix login bug #42"`. Left
+bare, YAML reads ` #` as the start of a comment and the index gets the title
+cut short with no error. The id and
 place stay. Don't retire it and add it again, since that records it as dropped
 and gives the file a second id. A todo whose link is not its own file under
 `todos/` (an issue URL, say) can't be renamed this way: tell the user, and

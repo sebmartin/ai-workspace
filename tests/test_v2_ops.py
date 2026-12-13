@@ -1283,6 +1283,13 @@ class TestTodoRefresh:
         index_file(str(tmp_path), "t", self.LINK)
         assert idx.read(d, "todos")[0].title == "2027"
 
+    def test_a_quoted_title_keeps_a_hash(self, tmp_path):
+        d, f = self._todo(tmp_path)
+        _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))
+        self._retitle(f, '"Fix login bug #42"')
+        index_file(str(tmp_path), "t", self.LINK)
+        assert idx.read(d, "todos")[0].title == "Fix login bug #42"
+
     def test_a_damaged_index_refuses_the_refresh(self, tmp_path):
         d, f = self._todo(tmp_path)
         _reply(add_todo(str(tmp_path), "t", "Old", self.LINK))
