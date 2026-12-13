@@ -325,7 +325,8 @@ def order_todos(workspace_dir: str, thread_name: str, todo_ids: list[str],
     this once they agree.
 
     `before:` and `after:` move the todos into the anchor's tier and change
-    their state, and their files' `state:` lines, to match. `top` and `end`
+    their state, and the `state:` line of each one's own file under `todos/`,
+    to match. `top` and `end`
     stay within the todos' own tier, and refuse `TIERS_DIFFER` when they come
     from more than one.
 
