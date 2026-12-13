@@ -496,6 +496,12 @@ def index_file(workspace_dir: str, thread_name: str, link: str,
     description or repair an unknown date. Passing no description leaves the
     existing one alone.
 
+    Calling it again on an indexed decision also re-reads its `state:`, so to
+    lock one, edit `state:` in the file and call this. On a file under
+    `todos/` it only refreshes: the todo linking that file takes the file's
+    `title:`, and its id, link, state and place stay as they are. It never
+    creates a todo entry; add_todo does.
+
     Returns JSON: `{"id": "20260316-summary-auth-flow"}`, with `"undated": true`
     when nothing said what date the file is from, so it took 19700101, and
     `"was"` carrying the previous id when a date changed it. Use the new one
@@ -505,8 +511,11 @@ def index_file(workspace_dir: str, thread_name: str, link: str,
     codes as index_directory, plus `MISSING` when the link resolves to nothing,
     `METADATA` for a dotfile, which is never content,
     `DESCRIPTION_TOO_LONG`, whose `detail` is the limit in characters,
-    `UNREPRESENTABLE` when the link or the description would not survive an
-    index line, whose `detail` names the field, and `DATE_INVALID`.
+    `UNREPRESENTABLE` when the link, the description or a todo's title would
+    not survive an index line, whose `detail` names the field, `DATE_INVALID`,
+    `NO_TODO_ENTRY` when no todo links a file under `todos/`,
+    `TODO_LINKED_TWICE` when more than one does, and `FILE_TITLE_MISSING` when
+    a todo file has no `title:`.
 
     Args:
         workspace_dir: The tracked workspace path from session context.

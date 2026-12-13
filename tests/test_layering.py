@@ -442,6 +442,29 @@ def test_every_tool_that_can_return_file_unchanged_documents_it():
         )
 
 
+def test_index_file_documents_the_refresh():
+    import ast
+
+    tree = ast.parse(SERVER.read_text())
+    doc = next(ast.get_docstring(f) or "" for f in tree.body
+               if isinstance(f, ast.FunctionDef) and f.name == "index_file")
+    doc = " ".join(doc.split())
+    for phrase in ("`todos/`", "never creates a todo", "NO_TODO_ENTRY",
+                   "TODO_LINKED_TWICE", "FILE_TITLE_MISSING",
+                   "re-reads its `state:`"):
+        assert phrase in doc, phrase
+
+
+def test_the_skill_describes_editing_an_entry_in_place():
+    raw = (REPO / "skills" / "threads" / "SKILL.md").read_text()
+    skill = " ".join(raw.split())
+    for phrase in ("**Renaming a todo.**", "**Locking a decision.**",
+                   "`title:`", "`> Status:`", "carries no meaning",
+                   "`index_file`"):
+        assert phrase in skill, phrase
+    assert "\u2014" not in raw
+
+
 def test_the_skill_describes_todo_tiers():
     skill = (REPO / "skills" / "threads" / "SKILL.md").read_text()
     for phrase in ("`started`", "`next`", "`backlog`", "`parked`", "`list_todos`",
