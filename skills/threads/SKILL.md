@@ -206,7 +206,7 @@ The README shows `started` and `next` in full and counts `backlog` and `parked`.
 
 An entry belongs in `memory.md` if the answer to this is yes: "Would this still matter once the sessions that discussed it have dropped out of resume?" Recent context is already carried by the session bodies resume loads. Guidance that would apply in any thread belongs in the user's own instructions, such as their `CLAUDE.md`. Suggest it to them and leave that file to them.
 
-You add, rewrite and drop entries on your own, without asking. No entry is protected, including an entry the user asked for. Removing is safe because memory is a working set, not the record: a dropped entry's text is quoted in the session log, and the context that produced it is still in `sessions/`. There is no tool; edit the file directly. When something new contradicts or narrows an entry, edit that entry instead of appending below it.
+You add, rewrite and drop entries on your own, without asking. No entry is protected, including an entry the user asked for. Removing is safe because memory is a working set, not the record: a dropped entry's text is quoted in the session log before the entry is removed, and the context that produced it is still in `sessions/`. There is no tool; edit the file directly. When something new contradicts or narrows an entry, edit that entry instead of appending below it.
 
 Entries carry no signature and no date. Age is never a reason to drop an entry. Signatures and dates already there are left alone, and may be dropped when you rewrite the entry for another reason.
 
@@ -223,7 +223,7 @@ A save writes the session log and the Status section, because todos, decisions a
 - When an Up next sentence was already there when you resumed and is still not done, suggest making it a todo, and add one only if the user agrees; add it as `next` so it stays visible. Nothing stores past lists; what you saw on resume is the only history.
 - Look at About too, and call `set_about` if it no longer fits the thread, is still the template's placeholder, or runs past 50 words.
 
-- At every save, add what this session established that passes the test above, creating `memory.md` if the thread has none, and ask of every entry already there: "would I add this today?" Apply the adds, rewrites, drops and moves, and record them under `## Memory changes` in the session body, and add `memory` to the keywords. Use this format:
+- At every save, add what this session established that passes the test above, creating `memory.md` if the thread has none, and ask of every entry already there: "would I add this today?" Decide the adds, rewrites, drops and moves, and write them under `## Memory changes` in the session body, and add `memory` to the keywords. Edit `memory.md` only after `save_session` has succeeded, so the quoted text is on disk before any entry is removed; if the save is refused, fix it and retry first. Use this format:
 
   ```
   ## Memory changes

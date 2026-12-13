@@ -214,9 +214,10 @@ lists them under `readme_sections_to_place`, and it cannot tell whether you
 placed them, so that list is a checklist for you rather than a failure.
 
 Memory is not a dumping ground. It loads on every resume, so it holds only what
-you need in hand to be useful in this thread. A long section goes to an
-artifact, starred if you need to know when to read it, and moving README
-sections into memory wholesale only moves the bloat.
+you need in hand to be useful in this thread. A section a session needs
+only in some situations goes to an artifact you star with a trigger saying when
+to read it, and moving README sections into memory wholesale only moves the
+bloat.
 
 Place each by two questions. Who is it written for, and does it have to be
 loaded before you can act?

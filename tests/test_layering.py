@@ -502,6 +502,7 @@ def test_memory_is_the_agents_to_maintain():
         "keep the earlier save's `## Memory changes` lines",
         "written during a schema 1 migration",
         "Say nothing about memory in your reply",
+        "Edit `memory.md` only after `save_session` has succeeded",
     ):
         assert phrase in skill, phrase
     saving = skill.split("### Saving")[1]
@@ -620,3 +621,9 @@ def test_no_schema_module_reaches_outside_its_own_thread():
                     ):
                         problems.append(f"{rel}:{node.lineno} leaves the thread directory")
     assert not problems, "\n  ".join(["", *problems])
+
+
+def test_migration_guide_moves_by_need_not_length():
+    guide = (REPO / "skills" / "threads" / "v2" / "migrate-from-v1.md").read_text()
+    assert "A long section goes to an" not in guide
+    assert "only in some situations" in guide
