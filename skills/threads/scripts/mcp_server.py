@@ -261,8 +261,8 @@ def add_todo(workspace_dir: str, thread_name: str, title: str, link: str,
 def retire_todo(workspace_dir: str, thread_name: str, todo_id: str, state: str) -> str:
     """Retire a todo as done or dropped.
 
-    When the todo's link names a file, its `state:` line is rewritten to
-    match, so a finished todo found by grep does not still read
+    When the todo's link names its own file under `todos/`, its `state:` line
+    is rewritten to match, so a finished todo found by grep does not still read
     its old state.
 
     Returns `{"id": ...}`, plus `file_unchanged` naming that file when its
@@ -291,8 +291,8 @@ def set_todo_state(workspace_dir: str, thread_name: str, todo_id: str, state: st
     lands at the bottom of the new tier, and one demoted to a later tier at the
     top. Call it when the user asks to start, park or unpark a todo.
 
-    When the todo's link names a file, its `state:` line is rewritten to
-    match, so a parked todo found by grep does not still read its old state.
+    When the todo's link names its own file under `todos/`, its `state:` line
+    is rewritten to match, so a parked todo found by grep does not still read its old state.
 
     Returns `{"id": ...}`, plus `file_unchanged` naming the todo's file
     when its `state:` line could not be found. The index and the file then

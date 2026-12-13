@@ -930,6 +930,55 @@ class TestOrderAcrossTiers:
         assert out["ordered"] == 1
         assert out["file_unchanged"] == ["./todos/x.md"]
 
+
+class TestSyncStaysInItsDirectory:
+    LOCKED = "---\ntitle: D\nstate: locked\n---\n\n# D\n"
+
+    def _todo_on_decision(self, tmp_path, state="backlog"):
+        d = _thread(tmp_path)
+        f = d / "decisions" / "20260101-d.md"
+        f.write_text(self.LOCKED)
+        todo_id = _reply(add_todo(str(tmp_path), "t", "T",
+                                  "./decisions/20260101-d.md", state=state))["id"]
+        return d, f, todo_id
+
+    def test_retiring_a_todo_leaves_a_linked_decision_alone(self, tmp_path):
+        _d, f, todo_id = self._todo_on_decision(tmp_path)
+        out = _reply(retire_todo(str(tmp_path), "t", todo_id, "dropped"))
+        assert "file_unchanged" not in out
+        assert f.read_text() == self.LOCKED
+
+    def test_changing_a_todo_state_leaves_a_linked_decision_alone(self, tmp_path):
+        _d, f, todo_id = self._todo_on_decision(tmp_path)
+        out = _reply(set_todo_state(str(tmp_path), "t", todo_id, "parked"))
+        assert "file_unchanged" not in out
+        assert f.read_text() == self.LOCKED
+
+    def test_ordering_across_tiers_leaves_a_linked_decision_alone(self, tmp_path):
+        d, f, todo_id = self._todo_on_decision(tmp_path)
+        n1 = _add(str(tmp_path), "N1", state="next")
+        out = _reply(order_todos(str(tmp_path), "t", [todo_id], f"after:{n1}"))
+        assert "file_unchanged" not in out
+        assert [e.state for e in idx.read(d, "todos") if e.id == todo_id] == ["next"]
+        assert f.read_text() == self.LOCKED
+
+    def test_a_todo_on_a_file_without_frontmatter_outside_todos_reports_nothing(self, tmp_path):
+        _thread(tmp_path)
+        todo_id = _add(str(tmp_path), "X")          # links ./s.md, "stub\n"
+        assert "file_unchanged" not in _reply(
+            retire_todo(str(tmp_path), "t", todo_id, "done"))
+
+    def test_retiring_a_decision_leaves_a_file_outside_decisions_alone(self, tmp_path):
+        d = _thread(tmp_path)
+        a = d / "artifacts" / "20260101-a.md"
+        a.write_text("---\nstate: current\n---\nx\n")
+        idx.add(d, "decisions", idx.Entry("20260101-d", "proposed", "20260101-d",
+                                          "./artifacts/20260101-a.md"))
+        out = _reply(retire_decision(str(tmp_path), "t", "20260101-d", "withdrawn"))
+        assert "file_unchanged" not in out
+        assert a.read_text() == "---\nstate: current\n---\nx\n"
+
+
 class TestListTodos:
     FOUR = ("started", "next", "backlog", "parked")
 

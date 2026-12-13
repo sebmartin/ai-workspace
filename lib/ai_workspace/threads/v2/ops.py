@@ -406,7 +406,7 @@ def retire_todo(thread, todo_id: str, state: str) -> str:
     before = [idx.Entry(e.id, e.state, e.title, e.link, e.description) for e in entries]
     if error := idx.retire(thread.dir, "todos", todo_id, state):
         return json.dumps(error)
-    stale = _sync_file_state(thread.dir, entry, state) if entry else ""
+    stale = _sync_file_state(thread.dir, "todos", entry, state) if entry else ""
     render.render(thread.dir)
     reply: dict = {"id": todo_id}
     if stale:
@@ -415,7 +415,7 @@ def retire_todo(thread, todo_id: str, state: str) -> str:
     return json.dumps(reply)
 
 
-def _sync_file_state(thread_dir: Path, entry, state: str) -> str:
+def _sync_file_state(thread_dir: Path, kind: str, entry, state: str) -> str:
     """Set the entry file's own `state:` to match the index, so an entry found
     by grep says what it is.
 
@@ -423,8 +423,14 @@ def _sync_file_state(thread_dir: Path, entry, state: str) -> str:
     frontmatter has no `state:` field now disagrees with the index, and
     nothing else would say so, which includes a file written when the field
     was called `status:`. An external link names no file, which is not a
-    failure.
+    failure. A link outside the entry's own `kind` directory is someone
+    else's file: it is left alone and nothing is reported.
     """
+    if idx.external(entry.link):
+        return ""
+    relative = _inside(entry.link)
+    if relative is None or relative.parts[0] != kind:
+        return ""
     path = _entry_file(thread_dir, entry.link)
     if path is None:
         return ""
@@ -458,7 +464,7 @@ def set_state(thread, kind: str, entry_id: str, state: str) -> str:
     else:
         entry.state = state
     idx.write(thread.dir, kind, entries)
-    stale = _sync_file_state(thread.dir, entry, state)
+    stale = _sync_file_state(thread.dir, kind, entry, state)
     render.render(thread.dir)
     reply: dict = {"id": entry_id}
     if stale:
@@ -505,7 +511,7 @@ def order_todos(thread, todo_ids: list[str], place: str = "") -> str:
     entries = todos_mod.reordered(entries, todo_ids, where.at)
     idx.write(thread.dir, "todos", entries)
     stale = [link for entry in changed
-             if (link := _sync_file_state(thread.dir, entry, where.tier))]
+             if (link := _sync_file_state(thread.dir, "todos", entry, where.tier))]
     render.render(thread.dir)
     reply: dict = {"ordered": len(todo_ids)}
     if stale:
@@ -566,7 +572,7 @@ def retire_decision(thread, decision_id: str, state: str) -> str:
     entry = idx.find(entries, decision_id)
     if error := idx.retire(thread.dir, "decisions", decision_id, state):
         return json.dumps(error)
-    stale = _sync_file_state(thread.dir, entry, state) if entry else ""
+    stale = _sync_file_state(thread.dir, "decisions", entry, state) if entry else ""
     render.render(thread.dir)
     reply: dict = {"id": decision_id}
     if stale:
