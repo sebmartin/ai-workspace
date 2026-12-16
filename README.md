@@ -143,7 +143,7 @@ Those settings only apply to sessions started in the workspace directory. If you
 
 Use the workspace's `.claude/settings.json` as the starting point.
 
-- **Tool rules copy across unchanged:** `mcp__plugin_ai-workspace_threads__*`, `WebSearch`, `Glob(*)` and the `Bash(...)` rules.
+- **Tool rules copy across unchanged:** `mcp__plugin_ai-workspace_threads__*`, `WebSearch` and the `Bash(...)` rules.
 - **Path rules need absolute paths.** In the workspace file, `Edit(threads/**)` is relative to the workspace. In user settings, write it with a double slash and the full path: `Edit(//Users/you/my-workspace/threads/**)`. A single leading slash would be read relative to the settings file's own directory.
 
 For a workspace at `/Users/you/my-workspace`:
@@ -155,8 +155,7 @@ For a workspace at `/Users/you/my-workspace`:
       "mcp__plugin_ai-workspace_threads__*",
       "Edit(//Users/you/my-workspace/threads/**)",
       "Write(//Users/you/my-workspace/threads/**)",
-      "WebSearch",
-      "Glob(*)"
+      "WebSearch"
     ]
   }
 }

@@ -7,7 +7,6 @@
       "Bash(mkdir:*)",
       "Bash(mv:*)",
       "Edit(threads/**)",
-      "Glob(*)",
       "Read(archive/**)",
       "WebSearch",
       "Write(threads/**)",
